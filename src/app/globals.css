@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: #f5f7fa;
+  --color-ink: #172132;
+  --color-muted: #536074;
+  --color-line: #e3e8ef;
+  --color-gold: #eab732;
+  --font-sans: var(--font-barlow), "Arial Narrow", Arial, sans-serif;
+  --font-code: var(--font-barlow), "Arial Narrow", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-canvas text-ink text-base font-sans;
+  }
+
+  :where(button, select) {
+    cursor: pointer;
+  }
+
+  :where(button:disabled) {
+    cursor: not-allowed;
+  }
+
+  :where(h1, h2, h3) {
+    font-weight: 700;
+  }
+
+  :where(strong) {
+    font-weight: 600;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
