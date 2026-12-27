@@ -19,7 +19,7 @@ import {
 import { getDayIso } from '@/lib/date'
 import { formatOrderCode, isOrderActive, isOrderLate } from '@/lib/orders'
 import { fetchWithAuth } from '@/lib/auth'
-import type { ModalState, Order, Place, PlaceMode } from '@/types/geskit'
+import type { Equipment, ModalState, Order, Place, PlaceMode } from '@/types/geskit'
 
 interface CreateOrderInput {
   personIndex: number
@@ -33,13 +33,25 @@ interface CreatePlaceInput {
   value: string
 }
 
+interface SaveEquipmentInput {
+  code: string
+  name: string
+  category: string
+  brandModel?: string
+  description?: string
+  physicalState: string
+  available: boolean
+}
+
 interface GesKitContextValue {
   today: string
   orders: Order[]
   places: Place[]
+  equipments: Equipment[]
   readAlerts: string[]
   modal: ModalState
   editingPlace: Place | null
+  editingEquipment: Equipment | null
   selectedOrderId: string
   currentOrder: Order | undefined
   notice: string
@@ -49,6 +61,7 @@ interface GesKitContextValue {
   availableDevices: (typeof DEVICES)[number][]
   openModal: (next: ModalState) => void
   startEditPlace: (place: Place) => void
+  startEditEquipment: (equipment: Equipment) => void
   closeModal: () => void
   openOrderDetails: (id: string) => void
   addOrder: (input: CreateOrderInput) => Order
@@ -57,6 +70,10 @@ interface GesKitContextValue {
   updatePlace: (id: string | number, input: CreatePlaceInput) => Promise<void>
   removePlace: (id: string | number) => Promise<void>
   refreshPlaces: () => Promise<void>
+  addEquipment: (input: SaveEquipmentInput) => Promise<void>
+  updateEquipment: (id: string, input: SaveEquipmentInput) => Promise<void>
+  removeEquipment: (id: string) => Promise<void>
+  refreshEquipments: () => Promise<void>
   markAllAlertsRead: () => void
   openAlert: (order: Order) => void
   showNotice: (message: string) => void
@@ -70,9 +87,11 @@ const getServerToday = () => ''
 export function GesKitProvider({ children }: { children: ReactNode }) {
   const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS)
   const [places, setPlaces] = useState<Place[]>([])
+  const [equipments, setEquipments] = useState<Equipment[]>([])
   const [readAlerts, setReadAlerts] = useState<string[]>([])
   const [modal, setModal] = useState<ModalState>(null)
   const [editingPlace, setEditingPlace] = useState<Place | null>(null)
+  const [editingEquipment, setEditingEquipment] = useState<Equipment | null>(null)
   const [selectedOrderId, setSelectedOrderId] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -106,9 +125,22 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
     }
   }, [mapLocationToPlace])
 
+  const refreshEquipments = useCallback(async () => {
+    try {
+      const res = await fetchWithAuth('http://localhost:8080/api/equipments')
+      const data = await res.json()
+      if (Array.isArray(data)) {
+        setEquipments(data)
+      }
+    } catch (err) {
+      console.error('Failed to fetch equipments', err)
+    }
+  }, [])
+
   useEffect(() => {
     refreshPlaces()
-  }, [refreshPlaces])
+    refreshEquipments()
+  }, [refreshPlaces, refreshEquipments])
 
   useEffect(() => {
     if (!notice) return
@@ -118,16 +150,25 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
 
   const openModal = useCallback((next: ModalState) => {
     setEditingPlace(null)
+    setEditingEquipment(null)
     setModal(next)
   }, [])
 
   const startEditPlace = useCallback((place: Place) => {
+    setEditingEquipment(null)
     setEditingPlace(place)
     setModal('place')
   }, [])
 
+  const startEditEquipment = useCallback((equipment: Equipment) => {
+    setEditingPlace(null)
+    setEditingEquipment(equipment)
+    setModal('equipment')
+  }, [])
+
   const closeModal = useCallback(() => {
     setEditingPlace(null)
+    setEditingEquipment(null)
     setModal(null)
   }, [])
 
@@ -261,6 +302,67 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const addEquipment = useCallback(async (input: SaveEquipmentInput) => {
+    try {
+      const res = await fetchWithAuth('http://localhost:8080/api/equipments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (res.ok) {
+        const created: Equipment = await res.json()
+        setEquipments((prev) => [...prev, created])
+        setEditingEquipment(null)
+        setModal(null)
+        setNotice('Equipamento registado no servidor.')
+      } else {
+        const errBody = await res.json().catch(() => null)
+        throw new Error(errBody?.message || 'Falha ao registar equipamento.')
+      }
+    } catch (e: any) {
+      console.error(e)
+      setNotice(e?.message || 'Erro ao comunicar com o servidor.')
+    }
+  }, [])
+
+  const updateEquipment = useCallback(async (id: string, input: SaveEquipmentInput) => {
+    try {
+      const res = await fetchWithAuth(`http://localhost:8080/api/equipments/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (res.ok) {
+        const updated: Equipment = await res.json()
+        setEquipments((prev) => prev.map((eq) => (eq.id === id ? updated : eq)))
+        setEditingEquipment(null)
+        setModal(null)
+        setNotice('Equipamento actualizado no servidor.')
+      } else {
+        const errBody = await res.json().catch(() => null)
+        throw new Error(errBody?.message || 'Falha ao actualizar equipamento.')
+      }
+    } catch (e: any) {
+      console.error(e)
+      setNotice(e?.message || 'Erro ao comunicar com o servidor.')
+    }
+  }, [])
+
+  const removeEquipment = useCallback(async (id: string) => {
+    try {
+      const res = await fetchWithAuth(`http://localhost:8080/api/equipments/${id}`, { method: 'DELETE' })
+      if (res.ok) {
+        setEquipments((prev) => prev.filter((eq) => eq.id !== id))
+        setNotice('Equipamento eliminado.')
+      } else {
+        throw new Error('Falha ao eliminar equipamento.')
+      }
+    } catch (e: any) {
+      console.error(e)
+      setNotice(e?.message || 'Erro ao comunicar com o servidor.')
+    }
+  }, [])
+
   const alerts = useMemo(
     () =>
       today
@@ -316,9 +418,11 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
       today,
       orders,
       places,
+      equipments,
       readAlerts,
       modal,
       editingPlace,
+      editingEquipment,
       selectedOrderId,
       currentOrder,
       notice,
@@ -328,6 +432,7 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
       availableDevices,
       openModal,
       startEditPlace,
+      startEditEquipment,
       closeModal,
       openOrderDetails,
       addOrder,
@@ -336,6 +441,10 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
       updatePlace,
       removePlace,
       refreshPlaces,
+      addEquipment,
+      updateEquipment,
+      removeEquipment,
+      refreshEquipments,
       markAllAlertsRead,
       openAlert,
       showNotice: setNotice,
@@ -344,9 +453,11 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
       today,
       orders,
       places,
+      equipments,
       readAlerts,
       modal,
       editingPlace,
+      editingEquipment,
       selectedOrderId,
       currentOrder,
       notice,
@@ -356,6 +467,7 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
       availableDevices,
       openModal,
       startEditPlace,
+      startEditEquipment,
       closeModal,
       openOrderDetails,
       addOrder,
@@ -364,6 +476,10 @@ export function GesKitProvider({ children }: { children: ReactNode }) {
       updatePlace,
       removePlace,
       refreshPlaces,
+      addEquipment,
+      updateEquipment,
+      removeEquipment,
+      refreshEquipments,
       markAllAlertsRead,
       openAlert,
     ],

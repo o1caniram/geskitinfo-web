@@ -19,6 +19,7 @@ const MODAL_TITLES = {
   new: 'Registar novo pedido',
   receive: 'Receber equipamento',
   place: 'Registar local',
+  equipment: 'Registar equipamento',
   details: 'Detalhes do pedido',
 } as const
 
@@ -28,6 +29,7 @@ export function GesKitModals() {
     orders,
     modal,
     editingPlace,
+    editingEquipment,
     currentOrder,
     availableDevices,
     closeModal,
@@ -36,6 +38,8 @@ export function GesKitModals() {
     updateOrder,
     addPlace,
     updatePlace,
+    addEquipment,
+    updateEquipment,
   } = useGesKit()
 
   const [error, setError] = useState('')
@@ -119,11 +123,43 @@ export function GesKitModals() {
     }
   }
 
+  function handleSaveEquipment(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    const code = String(data.get('code')).trim()
+    const name = String(data.get('name')).trim()
+    const category = String(data.get('category')).trim()
+    const brandModel = String(data.get('brandModel') || '').trim()
+    const description = String(data.get('description') || '').trim()
+    const physicalState = String(data.get('physicalState') || 'Bom estado').trim()
+    const available = String(data.get('available') || 'true') === 'true'
+
+    if (!code || !name || !category) {
+      setError('Preencha código, nome e categoria do equipamento.')
+      return
+    }
+    setError('')
+    const payload = { code, name, category, brandModel, description, physicalState, available }
+    if (editingEquipment) {
+      updateEquipment(editingEquipment.id, payload)
+    } else {
+      addEquipment(payload)
+    }
+  }
+
   const dialogTitle =
-    modal === 'place' && editingPlace ? 'Editar local' : MODAL_TITLES[modal]
+    modal === 'place' && editingPlace
+      ? 'Editar local'
+      : modal === 'equipment' && editingEquipment
+        ? 'Editar equipamento'
+        : MODAL_TITLES[modal]
 
   return (
-    <Dialog key={`${modal}-${editingPlace?.id ?? 'new'}`} title={dialogTitle} close={handleClose}>
+    <Dialog
+      key={`${modal}-${editingPlace?.id ?? editingEquipment?.id ?? 'new'}`}
+      title={dialogTitle}
+      close={handleClose}
+    >
       {modal === 'new' && (
         <form className="space-y-4" onSubmit={handleAddOrder}>
           <label className="block font-semibold">
@@ -293,6 +329,96 @@ export function GesKitModals() {
           )}
           <button type="submit" className={primaryButtonClass}>
             {editingPlace ? 'Guardar alterações' : 'Guardar local'}
+          </button>
+        </form>
+      )}
+
+      {modal === 'equipment' && (
+        <form className="space-y-4" onSubmit={handleSaveEquipment}>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block font-semibold">
+              Código DTI
+              <input
+                className={`${fieldClass} mt-1 font-normal`}
+                name="code"
+                defaultValue={editingEquipment?.code ?? ''}
+                placeholder="Ex: DTI-NB-084"
+                required
+              />
+            </label>
+            <label className="block font-semibold">
+              Categoria
+              <select
+                className={`${fieldClass} mt-1 font-normal`}
+                name="category"
+                defaultValue={editingEquipment?.category ?? 'Portáteis'}
+              >
+                <option value="Portáteis">Portáteis</option>
+                <option value="Projectores">Projectores</option>
+                <option value="Tablets">Tablets</option>
+                <option value="Acessórios">Acessórios</option>
+              </select>
+            </label>
+          </div>
+          <label className="block font-semibold">
+            Nome do equipamento
+            <input
+              className={`${fieldClass} mt-1 font-normal`}
+              name="name"
+              defaultValue={editingEquipment?.name ?? ''}
+              required
+            />
+          </label>
+          <label className="block font-semibold">
+            Marca e modelo
+            <input
+              className={`${fieldClass} mt-1 font-normal`}
+              name="brandModel"
+              defaultValue={editingEquipment?.brandModel ?? ''}
+              placeholder="Ex: Dell · Latitude 5430"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block font-semibold">
+              Estado físico
+              <select
+                className={`${fieldClass} mt-1 font-normal`}
+                name="physicalState"
+                defaultValue={editingEquipment?.physicalState ?? 'Bom estado'}
+              >
+                <option value="Bom estado">Bom estado</option>
+                <option value="Com avaria">Com avaria</option>
+                <option value="Em manutenção">Em manutenção</option>
+              </select>
+            </label>
+            <label className="block font-semibold">
+              Disponibilidade
+              <select
+                className={`${fieldClass} mt-1 font-normal`}
+                name="available"
+                defaultValue={editingEquipment ? String(editingEquipment.available) : 'true'}
+              >
+                <option value="true">Disponível</option>
+                <option value="false">Indisponível</option>
+              </select>
+            </label>
+          </div>
+          <label className="block font-semibold">
+            Descrição
+            <textarea
+              className={`${fieldClass} mt-1 font-normal`}
+              name="description"
+              rows={3}
+              defaultValue={editingEquipment?.description ?? ''}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-red-800">
+              {error}
+            </p>
+          )}
+          <button type="submit" className={primaryButtonClass}>
+            {editingEquipment ? 'Guardar alterações' : 'Guardar equipamento'}
           </button>
         </form>
       )}

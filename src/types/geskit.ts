@@ -32,7 +32,19 @@ export interface Place {
 
 export type Device = readonly [code: string, name: string, category: string]
 
-export type ModalState = 'new' | 'receive' | 'details' | 'place' | null
+export interface Equipment {
+  id: string
+  code: string
+  name: string
+  category: string
+  brandModel?: string | null
+  description?: string | null
+  physicalState: string
+  available: boolean
+  reportedIssues: string[]
+}
+
+export type ModalState = 'new' | 'receive' | 'details' | 'place' | 'equipment' | null
 
 export const ORDER_FILTERS = [
   'Todos',
